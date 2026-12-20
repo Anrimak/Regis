@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV Архив — Анализ данных</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f1419;
+            --bg-card: #1a1f2e;
+            --bg-card-hover: #222838;
+            --bg-input: #252b3b;
+            --border: #2d3548;
+            --border-light: #3d4558;
+            --text: #e4e8f0;
+            --text-dim: #8892a4;
+            --text-muted: #5a6478;
+            --primary: #4a9eff;
+            --primary-dim: #2d7ad6;
+            --primary-bg: rgba(74, 158, 255, 0.1);
+            --success: #34d399;
+            --success-bg: rgba(52, 211, 153, 0.1);
+            --warning: #fbbf24;
+            --warning-bg: rgba(251, 191, 36, 0.1);
+            --danger: #f87171;
+            --danger-bg: rgba(248, 113, 113, 0.1);
+            --purple: #a78bfa;
+            --purple-bg: rgba(167, 139, 250, 0.1);
+            --radius: 10px;
+            --radius-sm: 6px;
+            --shadow: 0 4px 20px rgba(0,0,0,0.3);
+            --transition: 0.2s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* Layout */
+        .app {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: auto 1fr;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            grid-column: 1 / -1;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--primary), var(--purple));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .header h1 span {
+            color: var(--text-dim);
+            font-weight: 400;
+            font-size: 14px;
+            margin-left: 8px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sidebar-section {
+            margin-bottom: 8px;
+        }
+
+        .sidebar-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            padding: 8px 12px 4px;
+            font-weight: 600;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all var(--transition);
+            font-size: 14px;
+            color: var(--text-dim);
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .nav-item:hover {
+            background: var(--bg-input);
+            color: var(--text);
+        }
+
+        .nav-item.active {
+            background: var(--primary-bg);
+            color: var(--primary);
+        }
+
+        .nav-item .icon {
+            font-size: 18px;
+            width: 24px;
+            text-align: center;
+        }
+
+        .nav-item .badge {
+            margin-left: auto;
+            background: var(--bg-input);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .nav-item.active .badge {
+            background: var(--primary-bg);
+            color: var(--primary);
+        }
+
+        /* Main content */
+        .main {
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .card-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--border-light);
+            border-radius: var(--radius);
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all var(--transition);
+            background: var(--bg-card);
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: var(--primary);
+            background: var(--primary-bg);
+        }
+
+        .upload-zone .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .upload-zone h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .upload-zone p {
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .upload-zone .formats {
+            margin-top: 16px;
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .upload-zone .format-tag {
+            background: var(--bg-input);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text);
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--border-light);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dim);
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        .btn-icon {
+            padding: 8px;
+            width: 34px;
+            height: 34px;
+            justify-content: center;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        .stat-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+        }
+
+        .stat-card .label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-card .value {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .stat-card .sub {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        .stat-card.primary .value { color: var(--primary); }
+        .stat-card.success .value { color: var(--success); }
+        .stat-card.warning .value { color: var(--warning); }
+        .stat-card.purple .value { color: var(--purple); }
+
+        /* Table */
+        .table-wrapper {
+            overflow: auto;
+            max-height: 500px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th {
+            background: var(--bg-input);
+            padding: 10px 14px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            color: var(--text);
+            background: var(--bg-card-hover);
+        }
+
+        th .sort-icon {
+            margin-left: 4px;
+            opacity: 0.4;
+        }
+
+        th.sorted .sort-icon {
+            opacity: 1;
+            color: var(--primary);
+        }
+
+        td {
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tr:hover td {
+            background: var(--bg-card-hover);
+        }
+
+        /* Charts */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            padding: 10px;
+        }
+
+        .chart-controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        /* Channel selector */
+        .channel-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .channel-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all var(--transition);
+            font-size: 13px;
+        }
+
+        .channel-item:hover {
+            background: var(--bg-input);
+        }
+
+        .channel-item.selected {
+            background: var(--primary-bg);
+        }
+
+        .channel-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .channel-item input[type="checkbox"] {
+            accent-color: var(--primary);
+        }
+
+        /* Filters */
+        .filters-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .filter-group label {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        input[type="datetime-local"],
+        select {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 7px 12px;
+            color: var(--text);
+            font-size: 13px;
+            outline: none;
+            transition: border-color var(--transition);
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 2px;
+            background: var(--bg-input);
+            padding: 3px;
+            border-radius: var(--radius-sm);
+            width: fit-content;
+        }
+
+        .tab {
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            color: var(--text-dim);
+            transition: all var(--transition);
+            border: none;
+            background: none;
+        }
+
+        .tab:hover {
+            color: var(--text);
+        }
+
+        .tab.active {
+            background: var(--bg-card);
+            color: var(--text);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        /* Analysis panel */
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .analysis-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+        }
+
+        .analysis-card h4 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .analysis-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+
+        .analysis-row:last-child {
+            border-bottom: none;
+        }
+
+        .analysis-row .label {
+            color: var(--text-dim);
+        }
+
+        .analysis-row .value {
+            font-weight: 600;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-dim);
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* File list */
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .file-item .file-icon {
+            font-size: 24px;
+        }
+
+        .file-item .file-info {
+            flex: 1;
+        }
+
+        .file-item .file-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .file-item .file-meta {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .file-item .file-actions {
+            display: flex;
+            gap: 4px;
+        }
+
+        /* Progress */
+        .progress-bar {
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow);
+            animation: slideIn 0.3s ease;
+            font-size: 13px;
+            max-width: 360px;
+        }
+
+        .toast.success { border-left: 3px solid var(--success); }
+        .toast.error { border-left: 3px solid var(--danger); }
+        .toast.info { border-left: 3px solid var(--primary); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* View sections */
+        .view {
+            display: none;
+        }
+
+        .view.active {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Histogram */
+        .histogram-container {
+            height: 200px;
+            position: relative;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                display: none;
+            }
+            .main {
+                padding: 16px;
+            }
+        }
+
+        /* Print */
+        @media print {
+            .sidebar, .header-actions, .upload-zone, .btn, .filters-bar { display: none !important; }
+            .app { grid-template-columns: 1fr; }
+            .card { break-inside: avoid; border: 1px solid #ccc; }
+            body { background: white; color: black; }
+            .stat-card, .analysis-card, .file-item { background: #f5f5f5; }
+        }
+
+        /* Config modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-header h3 {
+            font-size: 16px;
+        }
+
+        .modal-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .modal-body .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .modal-body label {
+            font-size: 13px;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        .modal-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        /* Color palette for channels */
+        .color-0 { background: #4a9eff; }
+        .color-1 { background: #34d399; }
+        .color-2 { background: #fbbf24; }
+        .color-3 { background: #f87171; }
+        .color-4 { background: #a78bfa; }
+        .color-5 { background: #fb923c; }
+        .color-6 { background: #38bdf8; }
+        .color-7 { background: #e879f9; }
+        .color-8 { background: #4ade80; }
+        .color-9 { background: #f472b6; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">📊</div>
+                <h1>CSV Архив <span>Анализ данных</span></h1>
+            </div>
+            <div class="header-actions">
+                <button class="btn" onclick="showConfig()" title="Настройки парсинга">⚙️ Настройки</button>
+                <button class="btn" onclick="exportReport()" title="Экспорт отчёта">📄 Отчёт</button>
+                <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">📂 Загрузить файл</button>
+                <input type="file" id="fileInput" accept=".csv,.txt" multiple hidden>
+            </div>
+        </header>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <div class="sidebar-title">Навигация</div>
+                <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+                    <span class="icon">📋</span> Обзор
+                </button>
+                <button class="nav-item" data-view="table" onclick="switchView('table')">
+                    <span class="icon">📊</span> Таблица данных
+                    <span class="badge" id="rowCountBadge">—</span>
+                </button>
+                <button class="nav-item" data-view="charts" onclick="switchView('charts')">
+                    <span class="icon">📈</span> Графики
+                </button>
+                <button class="nav-item" data-view="analysis" onclick="switchView('analysis')">
+                    <span class="icon">🔬</span> Анализ
+                </button>
+                <button class="nav-item" data-view="channels" onclick="switchView('channels')">
+                    <span class="icon">📡</span> Каналы
+                    <span class="badge" id="channelCountBadge">—</span>
+                </button>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-title">Загруженные файлы</div>
+                <div id="fileList" class="file-list">
+                    <div class="empty-state" style="padding: 20px;">
+                        <p style="font-size: 12px; color: var(--text-muted);">Нет загруженных файлов</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section" style="margin-top: auto;">
+                <div class="sidebar-title">Информация</div>
+                <div style="padding: 8px 12px; font-size: 12px; color: var(--text-muted);">
+                    <p>🔒 Работает оффлайн</p>
+                    <p>💾 Данные не покидают браузер</p>
+                    <p style="margin-top: 8px;">Поддержка форматов:</p>
+                    <p>• Разделитель: точка / запятая</p>
+                    <p>• Кодировка: UTF-8 / CP1251</p>
+                    <p>• Форматы даты: ДД.ММ.ГГ</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Dashboard View -->
+            <div class="view active" id="view-dashboard">
+                <div id="uploadSection">
+                    <div class="upload-zone" id="dropZone">
+                        <div class="icon">📁</div>
+                        <h3>Перетащите CSV-файлы сюда</h3>
+                        <p>или нажмите для выбора файлов</p>
+                        <div class="formats">
+                            <span class="format-tag">*.csv</span>
+                            <span class="format-tag">UTF-8</span>
+                            <span class="format-tag">CP1251</span>
+                            <span class="format-tag">Разделитель: ; , .</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dashboardContent" style="display: none;">
+                    <div class="stats-grid" id="statsGrid">
+                        <!-- Stats will be injected here -->
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>📈 Быстрый обзор</h2>
+                            <div class="chart-controls">
+                                <select id="quickChartChannel" onchange="updateQuickChart()">
+                                    <option value="">Выберите канал...</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container">
+                                <canvas id="quickChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>📋 Последние записи</h2>
+                            <button class="btn btn-sm" onclick="switchView('table')">Все данные →</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-wrapper" style="max-height: 300px;">
+                                <table id="previewTable">
+                                    <thead><tr></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table View -->
+            <div class="view" id="view-table">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📊 Таблица данных</h2>
+                        <div class="filters-bar">
+                            <input type="text" id="searchInput" placeholder="🔍 Поиск..." oninput="filterTable()">
+                            <select id="tablePageSelect" onchange="renderTable()">
+                                <option value="100">100 строк</option>
+                                <option value="500">500 строк</option>
+                                <option value="1000">1000 строк</option>
+                                <option value="all">Все</option>
+                            </select>
+                            <button class="btn btn-sm" onclick="exportCSV()">💾 Экспорт CSV</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-wrapper" style="max-height: 600px;">
+                            <table id="dataTable">
+                                <thead><tr></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-size: 12px; color: var(--text-dim);" id="tableInfo">—</span>
+                            <div style="display: flex; gap: 4px;">
+                                <button class="btn btn-sm" onclick="tablePagePrev()">← Назад</button>
+                                <span style="padding: 5px 10px; font-size: 12px; color: var(--text-dim);" id="tablePageInfo">1 / 1</span>
+                                <button class="btn btn-sm" onclick="tablePageNext()">Вперёд →</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts View -->
+            <div class="view" id="view-charts">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📈 Графики каналов</h2>
+                        <div class="chart-controls">
+                            <div class="tabs">
+                                <button class="tab active" onclick="setChartType('line', this)">Линейный</button>
+                                <button class="tab" onclick="setChartType('scatter', this)">Точки</button>
+                                <button class="tab" onclick="setChartType('bar', this)">Столбцы</button>
+                            </div>
+                            <select id="chartTimeScale" onchange="updateMainChart()">
+                                <option value="all">Весь период</option>
+                                <option value="hour">Последний час</option>
+                                <option value="day">Последний день</option>
+                                <option value="week">Последняя неделя</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container" style="height: 450px;">
+                            <canvas id="mainChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📡 Выбор каналов</h2>
+                        <button class="btn btn-sm" onclick="selectAllChannels()">Выбрать все</button>
+                        <button class="btn btn-sm" onclick="deselectAllChannels()">Снять все</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="channel-list" id="channelSelector">
+                            <!-- Channels injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis View -->
+            <div class="view" id="view-analysis">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>🔬 Статистический анализ</h2>
+                        <select id="analysisChannel" onchange="updateAnalysis()">
+                            <option value="">Все каналы</option>
+                        </select>
+                    </div>
+                    <div class="card-body">
+                        <div class="analysis-grid" id="analysisGrid">
+                            <!-- Analysis cards injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📊 Распределение (гистограмма)</h2>
+                        <div class="chart-controls">
+                            <select id="histogramChannel" onchange="updateHistogram()">
+                                <option value="">Выберите канал...</option>
+                            </select>
+                            <select id="histogramBins" onchange="updateHistogram()">
+                                <option value="10">10 интервалов</option>
+                                <option value="20" selected>20 интервалов</option>
+                                <option value="50">50 интервалов</option>
+                                <option value="100">100 интервалов</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="histogramChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>⚡ Аномалии и выбросы</h2>
+                    </div>
+                    <div class="card-body">
+                        <div id="anomaliesContent">
+                            <div class="empty-state">
+                                <div class="icon">🔍</div>
+                                <p>Загрузите данные для обнаружения аномалий</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Channels View -->
+            <div class="view" id="view-channels">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📡 Информация о каналах</h2>
+                    </div>
+                    <div class="card-body">
+                        <div id="channelsInfo">
+                            <div class="empty-state">
+                                <div class="icon">📡</div>
+                                <p>Загрузите CSV-файл для просмотра каналов</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Config Modal -->
+    <div class="modal-overlay" id="configModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>⚙️ Настройки парсинга CSV</h3>
+                <button class="btn btn-sm btn-icon" onclick="closeConfig()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Разделитель полей</label>
+                    <select id="cfgDelimiter">
+                        <option value="auto">Автоматически</option>
+                        <option value=";">Точка с запятой ( ; )</option>
+                        <option value=",">Запятая ( , )</option>
+                        <option value="\t">Табуляция</option>
+                        <option value="|">Вертикальная черта ( | )</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Разделитель десятичных</label>
+                    <select id="cfgDecimal">
+                        <option value="auto">Автоматически</option>
+                        <option value=".">Точка ( . )</option>
+                        <option value=",">Запятая ( , )</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Кодировка</label>
+                    <select id="cfgEncoding">
+                        <option value="auto">Автоматически (UTF-8 → CP1251)</option>
+                        <option value="UTF-8">UTF-8</option>
+                        <option value="windows-1251">Windows-1251 (CP1251)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Формат даты</label>
+                    <select id="cfgDateFormat">
+                        <option value="auto">Автоматически</option>
+                        <option value="DD.MM.YY HH:mm:ss">ДД.ММ.ГГ ЧЧ:мм:сс</option>
+                        <option value="DD.MM.YYYY HH:mm:ss">ДД.ММ.ГГГГ ЧЧ:мм:сс</option>
+                        <option value="YYYY-MM-DD HH:mm:ss">ГГГГ-ММ-ДД ЧЧ:мм:сс</option>
+                        <option value="DD.MM.YY HH:mm:ss.SSS">ДД.ММ.ГГ ЧЧ:мм:сс.мс</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Строка заголовка</label>
+                    <select id="cfgHeaderRow">
+                        <option value="0">Первая строка (0)</option>
+                        <option value="1">Вторая строка (1)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeConfig()">Отмена</button>
+                <button class="btn btn-primary" onclick="saveConfig()">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // ==================== STATE ====================
+        let state = {
+            files: [],
+            data: [],
+            headers: [],
+            channels: [],
+            timeColumn: null,
+            selectedChannels: new Set(),
+            currentChartType: 'line',
+            currentPage: 0,
+            sortColumn: -1,
+            sortDirection: 'asc',
+            filteredData: [],
+            config: {
+                delimiter: 'auto',
+                decimal: 'auto',
+                encoding: 'auto',
+                dateFormat: 'auto',
+                headerRow: 0
+            }
+        };
+
+        const CHART_COLORS = [
+            '#4a9eff', '#34d399', '#fbbf24', '#f87171', '#a78bfa',
+            '#fb923c', '#38bdf8', '#e879f9', '#4ade80', '#f472b6',
+            '#818cf8', '#2dd4bf', '#facc15', '#ef4444', '#c084fc'
+        ];
+
+        let charts = {};
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            setupDragDrop();
+            setupFileInput();
+            loadConfig();
+        });
+
+        // ==================== FILE HANDLING ====================
+        function setupDragDrop() {
+            const zone = document.getElementById('dropZone');
+            const uploadSection = document.getElementById('uploadSection');
+
+            // Make entire upload section a drop zone
+            document.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('dragover');
+            });
+
+            document.addEventListener('dragleave', (e) => {
+                if (!e.relatedTarget || !document.contains(e.relatedTarget)) {
+                    zone.classList.remove('dragover');
+                }
+            });
+
+            document.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                const files = Array.from(e.dataTransfer.files).filter(f =>
+                    f.name.endsWith('.csv') || f.name.endsWith('.txt')
+                );
+                if (files.length) processFiles(files);
+            });
+
+            zone.addEventListener('click', () => {
+                document.getElementById('fileInput').click();
+            });
+        }
+
+        function setupFileInput() {
+            document.getElementById('fileInput').addEventListener('change', (e) => {
+                const files = Array.from(e.target.files);
+                if (files.length) processFiles(files);
+                e.target.value = '';
+            });
+        }
+
+        async function processFiles(files) {
+            for (const file of files) {
+                await parseFile(file);
+            }
+            updateUI();
+        }
+
+        async function parseFile(file) {
+            showToast(`Загрузка: ${file.name}...`, 'info');
+
+            return new Promise((resolve) => {
+                const encoding = state.config.encoding === 'auto' ? 'UTF-8' : state.config.encoding;
+
+                // Try reading with specified encoding first
+                const reader = new FileReader();
+
+                reader.onload = (e) => {
+                    let text = e.target.result;
+
+                    // Check if we need to try different encoding
+                    if (state.config.encoding === 'auto' && hasEncodingIssues(text)) {
+                        const reader2 = new FileReader();
+                        reader2.onload = (e2) => {
+                            parseCSVContent(e2.target.result, file);
+                            resolve();
+                        };
+                        reader2.onerror = () => {
+                            parseCSVContent(text, file);
+                            resolve();
+                        };
+                        reader2.readAsText(file, 'windows-1251');
+                    } else {
+                        parseCSVContent(text, file);
+                        resolve();
+                    }
+                };
+
+                reader.onerror = () => {
+                    showToast(`Ошибка чтения: ${file.name}`, 'error');
+                    resolve();
+                };
+
+                reader.readAsText(file, encoding);
+            });
+        }
+
+        function hasEncodingIssues(text) {
+            // Check for common signs of wrong encoding
+            const badChars = /[\u0080-\u00FF]{3,}/;
+            return badChars.test(text);
+        }
+
+        function parseCSVContent(text, file) {
+            const config = { ...state.config };
+
+            // Auto-detect delimiter
+            let delimiter = config.delimiter;
+            if (delimiter === 'auto') {
+                const firstLine = text.split('\n')[0];
+                const counts = { ';': 0, ',': 0, '\t': 0, '|': 0 };
+                for (const ch of firstLine) {
+                    if (ch in counts) counts[ch]++;
+                }
+                delimiter = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+                if (counts[delimiter] === 0) delimiter = ';';
+            }
+
+            const results = Papa.parse(text, {
+                delimiter: delimiter === '\\t' ? '\t' : delimiter,
+                header: true,
+                skipEmptyLines: true,
+                dynamicTyping: false
+            });
+
+            if (results.errors.length > 0) {
+                console.warn('Parse errors:', results.errors.slice(0, 5));
+            }
+
+            if (results.data.length === 0) {
+                showToast(`Файл ${file.name} не содержит данных`, 'error');
+                return;
+            }
+
+            const headers = results.meta.fields || [];
+            const data = results.data;
+
+            // Detect time column and channels
+            const { timeColumn, channels } = detectColumns(headers, data);
+
+            // Convert data types
+            const processedData = data.map(row => {
+                const newRow = {};
+                for (const h of headers) {
+                    let val = row[h];
+                    if (h === timeColumn) {
+                        newRow[h] = parseDateTime(val);
+                    } else if (channels.includes(h)) {
+                        newRow[h] = parseNumber(val);
+                    } else {
+                        newRow[h] = val;
+                    }
+                }
+                return newRow;
+            }).filter(row => row[timeColumn] instanceof Date && !isNaN(row[timeColumn]));
+
+            // Store file info
+            const fileInfo = {
+                name: file.name,
+                size: file.size,
+                rows: processedData.length,
+                headers: headers,
+                channels: channels,
+                timeColumn: timeColumn,
+                addedAt: new Date()
+            };
+
+            state.files.push(fileInfo);
+
+            // Merge data
+            if (state.data.length === 0) {
+                state.data = processedData;
+                state.headers = headers;
+                state.channels = channels;
+                state.timeColumn = timeColumn;
+            } else {
+                // Merge channels
+                for (const ch of channels) {
+                    if (!state.channels.includes(ch)) {
+                        state.channels.push(ch);
+                    }
+                }
+                // Add new headers
+                for (const h of headers) {
+                    if (!state.headers.includes(h)) {
+                        state.headers.push(h);
+                    }
+                }
+                state.data = state.data.concat(processedData);
+            }
+
+            // Sort by time
+            if (state.timeColumn) {
+                state.data.sort((a, b) => a[state.timeColumn] - b[state.timeColumn]);
+            }
+
+            // Select all channels by default
+            state.channels.forEach(ch => state.selectedChannels.add(ch));
+
+            state.filteredData = [...state.data];
+
+            showToast(`✓ Загружен: ${file.name} (${processedData.length} строк, ${channels.length} каналов)`, 'success');
+        }
+
+        function detectColumns(headers, data) {
+            let timeColumn = null;
+            const channels = [];
+
+            const timePatterns = [/время|дата|date|time|timestamp|метка/i, /^\d{2}\.\d{2}/];
+            const timeKeywords = ['время', 'дата', 'date', 'time', 'timestamp', 'метка'];
+
+            for (const h of headers) {
+                const lower = h.toLowerCase().trim();
+                const isTime = timeKeywords.some(kw => lower.includes(kw)) ||
+                               timePatterns.some(p => p.test(h));
+
+                if (isTime && !timeColumn) {
+                    timeColumn = h;
+                    continue;
+                }
+
+                // Check if column contains numeric data
+                let numericCount = 0;
+                const sampleSize = Math.min(20, data.length);
+                for (let i = 0; i < sampleSize; i++) {
+                    const val = data[i][h];
+                    if (val !== null && val !== undefined && val !== '' && !isNaN(parseNumber(val))) {
+                        numericCount++;
+                    }
+                }
+
+                if (numericCount / sampleSize > 0.7) {
+                    channels.push(h);
+                }
+            }
+
+            // If no time column found, use first column
+            if (!timeColumn && headers.length > 0) {
+                timeColumn = headers[0];
+            }
+
+            return { timeColumn, channels };
+        }
+
+        function parseDateTime(str) {
+            if (!str) return null;
+            str = str.trim();
+
+            // Try various formats
+            // DD.MM.YY HH:mm:ss.SSS
+            let match = str.match(/^(\d{2})\.(\d{2})\.(\d{2,4})\s+(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/);
+            if (match) {
+                let year = parseInt(match[3]);
+                if (year < 100) year += 2000;
+                const ms = match[7] ? parseInt(match[7].padEnd(3, '0')) : 0;
+                return new Date(year, parseInt(match[2]) - 1, parseInt(match[1]),
+                    parseInt(match[4]), parseInt(match[5]), parseInt(match[6]), ms);
+            }
+
+            // DD.MM.YY HH:mm:ss
+            match = str.match(/^(\d{2})\.(\d{2})\.(\d{2,4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+            if (match) {
+                let year = parseInt(match[3]);
+                if (year < 100) year += 2000;
+                return new Date(year, parseInt(match[2]) - 1, parseInt(match[1]),
+                    parseInt(match[4]), parseInt(match[5]), parseInt(match[6]));
+            }
+
+            // DD.MM.YY HH:mm
+            match = str.match(/^(\d{2})\.(\d{2})\.(\d{2,4})\s+(\d{2}):(\d{2})$/);
+            if (match) {
+                let year = parseInt(match[3]);
+                if (year < 100) year += 2000;
+                return new Date(year, parseInt(match[2]) - 1, parseInt(match[1]),
+                    parseInt(match[4]), parseInt(match[5]));
+            }
+
+            // DD.MM.YYYY
+            match = str.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+            if (match) {
+                return new Date(parseInt(match[3]), parseInt(match[2]) - 1, parseInt(match[1]));
+            }
+
+            // DD.MM.YY
+            match = str.match(/^(\d{2})\.(\d{2})\.(\d{2})$/);
+            if (match) {
+                return new Date(2000 + parseInt(match[3]), parseInt(match[2]) - 1, parseInt(match[1]));
+            }
+
+            // ISO format
+            const iso = new Date(str);
+            if (!isNaN(iso)) return iso;
+
+            return null;
+        }
+
+        function parseNumber(str) {
+            if (str === null || str === undefined || str === '') return NaN;
+            str = String(str).trim();
+
+            // Replace comma with dot for decimal
+            if (state.config.decimal === ',' || (state.config.decimal === 'auto' && /\d,\d/.test(str) && !/;\d/.test(str))) {
+                str = str.replace(',', '.');
+            }
+
+            const num = parseFloat(str);
+            return num;
+        }
+
+        // ==================== UI UPDATES ====================
+        function updateUI() {
+            if (state.data.length === 0) return;
+
+            document.getElementById('dashboardContent').style.display = 'flex';
+            document.getElementById('dashboardContent').style.flexDirection = 'column';
+            document.getElementById('dashboardContent').style.gap = '20px';
+
+            updateStats();
+            updateFileList();
+            updateBadges();
+            updateQuickChart();
+            updatePreviewTable();
+            updateChannelSelector();
+            updateAnalysisSelects();
+            updateAnalysis();
+            updateChannelsInfo();
+            updateMainChart();
+            updateHistogram();
+            updateDataTable();
+            findAnomalies();
+        }
+
+        function updateStats() {
+            const grid = document.getElementById('statsGrid');
+            const data = state.data;
+            const tc = state.timeColumn;
+
+            let timeRange = '';
+            if (tc && data.length > 0) {
+                const start = data[0][tc];
+                const end = data[data.length - 1][tc];
+                if (start && end) {
+                    const diff = end - start;
+                    const hours = Math.floor(diff / 3600000);
+                    const mins = Math.floor((diff % 3600000) / 60000);
+                    timeRange = `${formatDate(start)} — ${formatDate(end)} (${hours}ч ${mins}мин)`;
+                }
+            }
+
+            grid.innerHTML = `
+                <div class="stat-card primary">
+                    <div class="label">Записей</div>
+                    <div class="value">${data.length.toLocaleString()}</div>
+                    <div class="sub">${state.files.length} файл(ов)</div>
+                </div>
+                <div class="stat-card success">
+                    <div class="label">Каналов</div>
+                    <div class="value">${state.channels.length}</div>
+                    <div class="sub">Числовые параметры</div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="label">Временной диапазон</div>
+                    <div class="value" style="font-size: 14px;">${timeRange || '—'}</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="label">Период записи (средний)</div>
+                    <div class="value">${estimatePeriod()}</div>
+                    <div class="sub">Между записями</div>
+                </div>
+            `;
+        }
+
+        function estimatePeriod() {
+            if (state.data.length < 2 || !state.timeColumn) return '—';
+            const tc = state.timeColumn;
+            const diffs = [];
+            const sampleSize = Math.min(100, state.data.length - 1);
+            for (let i = 0; i < sampleSize; i++) {
+                const diff = state.data[i + 1][tc] - state.data[i][tc];
+                if (diff > 0) diffs.push(diff);
+            }
+            if (diffs.length === 0) return '—';
+            const avgDiff = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+
+            if (avgDiff < 1000) return `${Math.round(avgDiff)} мс`;
+            if (avgDiff < 60000) return `${(avgDiff / 1000).toFixed(1)} с`;
+            if (avgDiff < 3600000) return `${(avgDiff / 60000).toFixed(1)} мин`;
+            return `${(avgDiff / 3600000).toFixed(1)} ч`;
+        }
+
+        function updateFileList() {
+            const list = document.getElementById('fileList');
+            if (state.files.length === 0) {
+                list.innerHTML = '<div class="empty-state" style="padding:20px;"><p style="font-size:12px;color:var(--text-muted);">Нет загруженных файлов</p></div>';
+                return;
+            }
+
+            list.innerHTML = state.files.map((f, i) => `
+                <div class="file-item">
+                    <span class="file-icon">📄</span>
+                    <div class="file-info">
+                        <div class="file-name">${f.name}</div>
+                        <div class="file-meta">${formatFileSize(f.size)} • ${f.rows} строк • ${f.channels.length} кан.</div>
+                    </div>
+                    <div class="file-actions">
+                        <button class="btn btn-sm btn-icon" onclick="removeFile(${i})" title="Удалить">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateBadges() {
+            document.getElementById('rowCountBadge').textContent = state.data.length.toLocaleString();
+            document.getElementById('channelCountBadge').textContent = state.channels.length;
+        }
+
+        function removeFile(index) {
+            state.files.splice(index, 1);
+            // For simplicity, reload all remaining files would be needed
+            // Here we just remove from the list
+            updateFileList();
+            showToast('Файл удалён из списка', 'info');
+        }
+
+        // ==================== VIEWS ====================
+        function switchView(view) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+            document.getElementById(`view-${view}`).classList.add('active');
+            document.querySelector(`[data-view="${view}"]`).classList.add('active');
+
+            // Refresh charts when switching to chart view
+            if (view === 'charts') {
+                setTimeout(() => updateMainChart(), 100);
+            }
+            if (view === 'analysis') {
+                setTimeout(() => {
+                    updateAnalysis();
+                    updateHistogram();
+                }, 100);
+            }
+            if (view === 'table') {
+                updateDataTable();
+            }
+        }
+
+        // ==================== QUICK CHART ====================
+        function updateQuickChart() {
+            const select = document.getElementById('quickChartChannel');
+
+            // Populate options if empty
+            if (select.options.length <= 1) {
+                select.innerHTML = '<option value="">Все каналы (первые 5)</option>';
+                state.channels.forEach(ch => {
+                    select.innerHTML += `<option value="${ch}">${ch}</option>`;
+                });
+            }
+
+            const selected = select.value;
+            const channelsToShow = selected ? [selected] : state.channels.slice(0, 5);
+
+            renderChart('quickChart', channelsToShow, state.data, 'line');
+        }
+
+        // ==================== MAIN CHART ====================
+        function updateMainChart() {
+            const channels = Array.from(state.selectedChannels);
+            if (channels.length === 0) return;
+
+            let data = state.data;
+            const timeScale = document.getElementById('chartTimeScale').value;
+
+            if (timeScale !== 'all' && state.timeColumn && data.length > 0) {
+                const lastTime = data[data.length - 1][state.timeColumn];
+                let cutoff;
+                switch (timeScale) {
+                    case 'hour': cutoff = new Date(lastTime - 3600000); break;
+                    case 'day': cutoff = new Date(lastTime - 86400000); break;
+                    case 'week': cutoff = new Date(lastTime - 604800000); break;
+                }
+                data = data.filter(row => row[state.timeColumn] >= cutoff);
+            }
+
+            renderChart('mainChart', channels, data, state.currentChartType);
+        }
+
+        function setChartType(type, btn) {
+            state.currentChartType = type;
+            document.querySelectorAll('#view-charts .tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            updateMainChart();
+        }
+
+        function renderChart(canvasId, channels, data, type) {
+            if (charts[canvasId]) {
+                charts[canvasId].destroy();
+            }
+
+            const ctx = document.getElementById(canvasId).getContext('2d');
+
+            const datasets = channels.map((ch, i) => {
+                const color = CHART_COLORS[i % CHART_COLORS.length];
+                const chartData = data
+                    .filter(row => row[ch] !== undefined && row[ch] !== null && !isNaN(row[ch]))
+                    .map(row => ({
+                        x: row[state.timeColumn] || row[state.headers[0]],
+                        y: row[ch]
+                    }));
+
+                return {
+                    label: ch,
+                    data: chartData,
+                    borderColor: color,
+                    backgroundColor: type === 'line' ? color + '20' : color + '80',
+                    borderWidth: type === 'line' ? 2 : 1,
+                    pointRadius: type === 'scatter' ? 3 : (chartData.length > 500 ? 0 : 2),
+                    pointHoverRadius: 5,
+                    fill: type === 'line',
+                    tension: 0.1,
+                    type: type === 'bar' ? 'bar' : undefined
+                };
+            });
+
+            charts[canvasId] = new Chart(ctx, {
+                type: type === 'bar' ? 'bar' : (type === 'scatter' ? 'scatter' : 'line'),
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'nearest',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            display: channels.length > 1,
+                            position: 'top',
+                            labels: {
+                                color: '#8892a4',
+                                usePointStyle: true,
+                                pointStyle: 'rectRounded',
+                                padding: 16,
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1a1f2e',
+                            borderColor: '#2d3548',
+                            borderWidth: 1,
+                            titleColor: '#e4e8f0',
+                            bodyColor: '#8892a4',
+                            padding: 12,
+                            callbacks: {
+                                title: (items) => {
+                                    if (items.length > 0) {
+                                        const date = items[0].parsed.x;
+                                        if (date instanceof Date) return formatDate(date);
+                                        return new Date(date).toLocaleString('ru-RU');
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time' || 'linear',
+                            grid: { color: '#2d354820' },
+                            ticks: {
+                                color: '#5a6478',
+                                maxTicksLimit: 10,
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            grid: { color: '#2d354840' },
+                            ticks: {
+                                color: '#5a6478',
+                                font: { size: 11 }
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 500
+                    }
+                }
+            });
+        }
+
+        // ==================== CHANNEL SELECTOR ====================
+        function updateChannelSelector() {
+            const container = document.getElementById('channelSelector');
+            container.innerHTML = state.channels.map((ch, i) => `
+                <label class="channel-item ${state.selectedChannels.has(ch) ? 'selected' : ''}">
+                    <input type="checkbox" ${state.selectedChannels.has(ch) ? 'checked' : ''}
+                           onchange="toggleChannel('${ch.replace(/'/g, "\\'")}')">
+                    <span class="channel-color color-${i % 10}"></span>
+                    <span>${ch}</span>
+                </label>
+            `).join('');
+        }
+
+        function toggleChannel(channel) {
+            if (state.selectedChannels.has(channel)) {
+                state.selectedChannels.delete(channel);
+            } else {
+                state.selectedChannels.add(channel);
+            }
+            updateChannelSelector();
+            updateMainChart();
+        }
+
+        function selectAllChannels() {
+            state.channels.forEach(ch => state.selectedChannels.add(ch));
+            updateChannelSelector();
+            updateMainChart();
+        }
+
+        function deselectAllChannels() {
+            state.selectedChannels.clear();
+            updateChannelSelector();
+            updateMainChart();
+        }
+
+        // ==================== TABLE ====================
+        function updateDataTable() {
+            const table = document.getElementById('dataTable');
+            const thead = table.querySelector('thead tr');
+            const tbody = table.querySelector('tbody');
+
+            // Headers
+            thead.innerHTML = state.headers.map((h, i) => `
+                <th onclick="sortTable(${i})" class="${state.sortColumn === i ? 'sorted' : ''}">
+                    ${h} <span class="sort-icon">${state.sortColumn === i ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕'}</span>
+                </th>
+            `).join('');
+
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.querySelector('#dataTable tbody');
+            const pageSize = document.getElementById('tablePageSelect').value;
+            let data = state.filteredData;
+
+            // Sort
+            if (state.sortColumn >= 0) {
+                const col = state.headers[state.sortColumn];
+                data = [...data].sort((a, b) => {
+                    let va = a[col], vb = b[col];
+                    if (va instanceof Date && vb instanceof Date) {
+                        return state.sortDirection === 'asc' ? va - vb : vb - va;
+                    }
+                    if (typeof va === 'number' && typeof vb === 'number') {
+                        return state.sortDirection === 'asc' ? va - vb : vb - va;
+                    }
+                    va = String(va || '');
+                    vb = String(vb || '');
+                    return state.sortDirection === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+                });
+            }
+
+            // Pagination
+            let displayData;
+            if (pageSize === 'all') {
+                displayData = data;
+                document.getElementById('tablePageInfo').textContent = '1 / 1';
+            } else {
+                const size = parseInt(pageSize);
+                const totalPages = Math.ceil(data.length / size);
+                if (state.currentPage >= totalPages) state.currentPage = totalPages - 1;
+                if (state.currentPage < 0) state.currentPage = 0;
+                displayData = data.slice(state.currentPage * size, (state.currentPage + 1) * size);
+                document.getElementById('tablePageInfo').textContent = `${state.currentPage + 1} / ${totalPages}`;
+            }
+
+            tbody.innerHTML = displayData.slice(0, 1000).map(row => `
+                <tr>
+                    ${state.headers.map(h => {
+                        let val = row[h];
+                        if (val instanceof Date) val = formatDate(val);
+                        else if (typeof val === 'number') val = val.toFixed(4).replace(/\.?0+$/, '');
+                        return `<td>${val ?? ''}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+
+            document.getElementById('tableInfo').textContent = `Показано ${displayData.length} из ${data.length} записей`;
+        }
+
+        function sortTable(colIndex) {
+            if (state.sortColumn === colIndex) {
+                state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                state.sortColumn = colIndex;
+                state.sortDirection = 'asc';
+            }
+            updateDataTable();
+        }
+
+        function filterTable() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            if (!query) {
+                state.filteredData = [...state.data];
+            } else {
+                state.filteredData = state.data.filter(row =>
+                    state.headers.some(h => {
+                        let val = row[h];
+                        if (val instanceof Date) val = formatDate(val);
+                        return String(val).toLowerCase().includes(query);
+                    })
+                );
+            }
+            state.currentPage = 0;
+            renderTable();
+        }
+
+        function tablePagePrev() {
+            if (state.currentPage > 0) {
+                state.currentPage--;
+                renderTable();
+            }
+        }
+
+        function tablePageNext() {
+            const pageSize = document.getElementById('tablePageSelect').value;
+            if (pageSize === 'all') return;
+            const totalPages = Math.ceil(state.filteredData.length / parseInt(pageSize));
+            if (state.currentPage < totalPages - 1) {
+                state.currentPage++;
+                renderTable();
+            }
+        }
+
+        function updatePreviewTable() {
+            const table = document.getElementById('previewTable');
+            const thead = table.querySelector('thead tr');
+            const tbody = table.querySelector('tbody');
+
+            thead.innerHTML = state.headers.map(h => `<th>${h}</th>`).join('');
+
+            const lastRows = state.data.slice(-20).reverse();
+            tbody.innerHTML = lastRows.map(row => `
+                <tr>
+                    ${state.headers.map(h => {
+                        let val = row[h];
+                        if (val instanceof Date) val = formatDate(val);
+                        else if (typeof val === 'number') val = val.toFixed(4).replace(/\.?0+$/, '');
+                        return `<td>${val ?? ''}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+        }
+
+        // ==================== ANALYSIS ====================
+        function updateAnalysisSelects() {
+            const selects = ['analysisChannel', 'histogramChannel'];
+            selects.forEach(id => {
+                const select = document.getElementById(id);
+                const current = select.value;
+                select.innerHTML = '<option value="">Все каналы</option>';
+                state.channels.forEach(ch => {
+                    select.innerHTML += `<option value="${ch}" ${ch === current ? 'selected' : ''}>${ch}</option>`;
+                });
+            });
+        }
+
+        function updateAnalysis() {
+            const grid = document.getElementById('analysisGrid');
+            const selectedChannel = document.getElementById('analysisChannel').value;
+            const channelsToAnalyze = selectedChannel ? [selectedChannel] : state.channels;
+
+            grid.innerHTML = channelsToAnalyze.map(ch => {
+                const values = state.data
+                    .map(row => row[ch])
+                    .filter(v => v !== undefined && v !== null && !isNaN(v));
+
+                if (values.length === 0) return '';
+
+                const stats = calculateStats(values);
+
+                return `
+                    <div class="analysis-card">
+                        <h4><span class="channel-color color-${state.channels.indexOf(ch) % 10}" style="width:10px;height:10px;display:inline-block;border-radius:2px;"></span> ${ch}</h4>
+                        <div class="analysis-row"><span class="label">Записей</span><span class="value">${values.length.toLocaleString()}</span></div>
+                        <div class="analysis-row"><span class="label">Минимум</span><span class="value">${stats.min.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Максимум</span><span class="value">${stats.max.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Среднее</span><span class="value">${stats.mean.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Медиана</span><span class="value">${stats.median.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Ст. отклонение</span><span class="value">${stats.std.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Размах</span><span class="value">${stats.range.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Q1 (25%)</span><span class="value">${stats.q1.toFixed(4)}</span></div>
+                        <div class="analysis-row"><span class="label">Q3 (75%)</span><span class="value">${stats.q3.toFixed(4)}</span></div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function calculateStats(values) {
+            const sorted = [...values].sort((a, b) => a - b);
+            const n = sorted.length;
+
+            const sum = sorted.reduce((a, b) => a + b, 0);
+            const mean = sum / n;
+            const variance = sorted.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
+            const std = Math.sqrt(variance);
+
+            const median = n % 2 === 0
+                ? (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+                : sorted[Math.floor(n / 2)];
+
+            const q1 = sorted[Math.floor(n * 0.25)];
+            const q3 = sorted[Math.floor(n * 0.75)];
+
+            return {
+                min: sorted[0],
+                max: sorted[n - 1],
+                mean,
+                median,
+                std,
+                range: sorted[n - 1] - sorted[0],
+                q1,
+                q3,
+                iqr: q3 - q1
+            };
+        }
+
+        // ==================== HISTOGRAM ====================
+        function updateHistogram() {
+            const channel = document.getElementById('histogramChannel').value;
+            if (!channel) {
+                // Default to first channel
+                if (state.channels.length > 0) {
+                    document.getElementById('histogramChannel').value = state.channels[0];
+                    return updateHistogram();
+                }
+                return;
+            }
+
+            const bins = parseInt(document.getElementById('histogramBins').value);
+            const values = state.data
+                .map(row => row[channel])
+                .filter(v => v !== undefined && v !== null && !isNaN(v));
+
+            if (values.length === 0) return;
+
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+            const binWidth = (max - min) / bins;
+
+            const histogram = new Array(bins).fill(0);
+            const labels = [];
+
+            for (let i = 0; i < bins; i++) {
+                const low = min + i * binWidth;
+                labels.push(low.toFixed(2));
+            }
+
+            values.forEach(v => {
+                let idx = Math.floor((v - min) / binWidth);
+                if (idx >= bins) idx = bins - 1;
+                if (idx < 0) idx = 0;
+                histogram[idx]++;
+            });
+
+            if (charts['histogramChart']) charts['histogramChart'].destroy();
+
+            const ctx = document.getElementById('histogramChart').getContext('2d');
+            const colorIdx = state.channels.indexOf(channel) % CHART_COLORS.length;
+
+            charts['histogramChart'] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: channel,
+                        data: histogram,
+                        backgroundColor: CHART_COLORS[colorIdx] + '80',
+                        borderColor: CHART_COLORS[colorIdx],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1a1f2e',
+                            borderColor: '#2d3548',
+                            borderWidth: 1,
+                            callbacks: {
+                                title: (items) => `Диапазон: ${items[0].label}`,
+                                label: (item) => `Количество: ${item.raw}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#2d354820' },
+                            ticks: { color: '#5a6478', maxTicksLimit: 15, font: { size: 10 } },
+                            title: { display: true, text: channel, color: '#8892a4' }
+                        },
+                        y: {
+                            grid: { color: '#2d354840' },
+                            ticks: { color: '#5a6478' },
+                            title: { display: true, text: 'Частота', color: '#8892a4' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== ANOMALIES ====================
+        function findAnomalies() {
+            const container = document.getElementById('anomaliesContent');
+
+            if (state.data.length === 0 || state.channels.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="icon">🔍</div><p>Загрузите данные</p></div>';
+                return;
+            }
+
+            let anomalies = [];
+
+            state.channels.forEach(ch => {
+                const values = state.data.map(row => ({ value: row[ch], time: row[state.timeColumn], channel: ch }))
+                    .filter(v => v.value !== undefined && v.value !== null && !isNaN(v.value));
+
+                if (values.length < 10) return;
+
+                const nums = values.map(v => v.value);
+                const stats = calculateStats(nums);
+                const threshold = stats.iqr * 1.5;
+                const lowerBound = stats.q1 - threshold;
+                const upperBound = stats.q3 + threshold;
+
+                const outliers = values.filter(v => v.value < lowerBound || v.value > upperBound);
+
+                if (outliers.length > 0) {
+                    anomalies.push({
+                        channel: ch,
+                        count: outliers.length,
+                        percent: ((outliers.length / values.length) * 100).toFixed(2),
+                        lowerBound: lowerBound.toFixed(4),
+                        upperBound: upperBound.toFixed(4),
+                        samples: outliers.slice(0, 5)
+                    });
+                }
+            });
+
+            if (anomalies.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align:center; padding: 30px; color: var(--success);">
+                        <div style="font-size: 36px; margin-bottom: 10px;">✅</div>
+                        <p>Аномалий не обнаружено (метод IQR × 1.5)</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="data-table" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th>Канал</th>
+                            <th>Выбросов</th>
+                            <th>Процент</th>
+                            <th>Нижняя граница</th>
+                            <th>Верхняя граница</th>
+                            <th>Примеры</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${anomalies.map(a => `
+                            <tr>
+                                <td><strong>${a.channel}</strong></td>
+                                <td style="color: var(--danger);">${a.count}</td>
+                                <td>${a.percent}%</td>
+                                <td>${a.lowerBound}</td>
+                                <td>${a.upperBound}</td>
+                                <td style="font-size:11px; color: var(--text-dim);">
+                                    ${a.samples.map(s => `${formatDate(s.time)}: ${s.value.toFixed(4)}`).join('<br>')}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                <p style="margin-top: 12px; font-size: 12px; color: var(--text-muted);">
+                    Метод обнаружения: межквартильный размах (IQR × 1.5). Границы: Q1 - 1.5×IQR ... Q3 + 1.5×IQR
+                </p>
+            `;
+        }
+
+        // ==================== CHANNELS INFO ====================
+        function updateChannelsInfo() {
+            const container = document.getElementById('channelsInfo');
+
+            if (state.channels.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="icon">📡</div><p>Нет данных</p></div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table style="width:100%; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Канал</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Записей</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Мин</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Макс</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Среднее</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Ст.откл.</th>
+                            <th style="text-align:left; padding: 10px; background: var(--bg-input); border-bottom: 1px solid var(--border);">Пропуски</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${state.channels.map((ch, i) => {
+                            const values = state.data.map(row => row[ch]).filter(v => v !== undefined && v !== null && !isNaN(v));
+                            const missing = state.data.length - values.length;
+                            const stats = values.length > 0 ? calculateStats(values) : { min: 0, max: 0, mean: 0, std: 0 };
+                            return `
+                                <tr>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border);">
+                                        <span class="channel-color color-${i % 10}" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:middle;"></span>
+                                        ${ch}
+                                    </td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border);">${values.length.toLocaleString()}</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border); font-family: monospace;">${stats.min.toFixed(4)}</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border); font-family: monospace;">${stats.max.toFixed(4)}</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border); font-family: monospace;">${stats.mean.toFixed(4)}</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border); font-family: monospace;">${stats.std.toFixed(4)}</td>
+                                    <td style="padding: 10px; border-bottom: 1px solid var(--border); color: ${missing > 0 ? 'var(--warning)' : 'var(--success)'};">${missing > 0 ? missing : '—'}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // ==================== EXPORT ====================
+        function exportCSV() {
+            if (state.filteredData.length === 0) {
+                showToast('Нет данных для экспорта', 'error');
+                return;
+            }
+
+            const header = state.headers.join(';');
+            const rows = state.filteredData.map(row =>
+                state.headers.map(h => {
+                    let val = row[h];
+                    if (val instanceof Date) val = formatDate(val);
+                    else if (typeof val === 'number') val = val.toString();
+                    return val ?? '';
+                }).join(';')
+            );
+
+            const csv = [header, ...rows].join('\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            downloadBlob(blob, 'export_data.csv');
+            showToast('Данные экспортированы в CSV', 'success');
+        }
+
+        function exportReport() {
+            if (state.data.length === 0) {
+                showToast('Нет данных для отчёта', 'error');
+                return;
+            }
+
+            let report = `ОТЧЁТ ПО АНАЛИЗУ ДАННЫХ\n`;
+            report += `Дата формирования: ${new Date().toLocaleString('ru-RU')}\n`;
+            report += `${'='.repeat(60)}\n\n`;
+            report += `ОБЩАЯ ИНФОРМАЦИЯ\n`;
+            report += `Файлов загружено: ${state.files.length}\n`;
+            report += `Всего записей: ${state.data.length}\n`;
+            report += `Каналов: ${state.channels.length}\n`;
+
+            if (state.timeColumn && state.data.length > 0) {
+                report += `Период: ${formatDate(state.data[0][state.timeColumn])} — ${formatDate(state.data[state.data.length - 1][state.timeColumn])}\n`;
+                report += `Средний период записи: ${estimatePeriod()}\n`;
+            }
+
+            report += `\n${'='.repeat(60)}\n`;
+            report += `СТАТИСТИКА ПО КАНАЛАМ\n`;
+            report += `${'='.repeat(60)}\n\n`;
+
+            state.channels.forEach(ch => {
+                const values = state.data.map(row => row[ch]).filter(v => v !== undefined && v !== null && !isNaN(v));
+                if (values.length === 0) return;
+                const stats = calculateStats(values);
+
+                report += `Канал: ${ch}\n`;
+                report += `  Записей: ${values.length}\n`;
+                report += `  Мин: ${stats.min.toFixed(6)}\n`;
+                report += `  Макс: ${stats.max.toFixed(6)}\n`;
+                report += `  Среднее: ${stats.mean.toFixed(6)}\n`;
+                report += `  Медиана: ${stats.median.toFixed(6)}\n`;
+                report += `  Ст. отклонение: ${stats.std.toFixed(6)}\n`;
+                report += `  Размах: ${stats.range.toFixed(6)}\n`;
+                report += `  Q1: ${stats.q1.toFixed(6)}\n`;
+                report += `  Q3: ${stats.q3.toFixed(6)}\n`;
+                report += `  IQR: ${stats.iqr.toFixed(6)}\n\n`;
+            });
+
+            const blob = new Blob([report], { type: 'text/plain;charset=utf-8;' });
+            downloadBlob(blob, 'analysis_report.txt');
+            showToast('Отчёт сформирован', 'success');
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ==================== CONFIG ====================
+        function showConfig() {
+            document.getElementById('configModal').classList.add('active');
+            document.getElementById('cfgDelimiter').value = state.config.delimiter;
+            document.getElementById('cfgDecimal').value = state.config.decimal;
+            document.getElementById('cfgEncoding').value = state.config.encoding;
+            document.getElementById('cfgDateFormat').value = state.config.dateFormat;
+            document.getElementById('cfgHeaderRow').value = state.config.headerRow;
+        }
+
+        function closeConfig() {
+            document.getElementById('configModal').classList.remove('active');
+        }
+
+        function saveConfig() {
+            state.config.delimiter = document.getElementById('cfgDelimiter').value;
+            state.config.decimal = document.getElementById('cfgDecimal').value;
+            state.config.encoding = document.getElementById('cfgEncoding').value;
+            state.config.dateFormat = document.getElementById('cfgDateFormat').value;
+            state.config.headerRow = parseInt(document.getElementById('cfgHeaderRow').value);
+
+            localStorage.setItem('csvAnalyzerConfig', JSON.stringify(state.config));
+            closeConfig();
+            showToast('Настройки сохранены', 'success');
+
+            // Reload data if any
+            if (state.files.length > 0) {
+                showToast('Перезагрузите файлы для применения новых настроек', 'info');
+            }
+        }
+
+        function loadConfig() {
+            const saved = localStorage.getItem('csvAnalyzerConfig');
+            if (saved) {
+                try {
+                    state.config = { ...state.config, ...JSON.parse(saved) };
+                } catch (e) {}
+            }
+        }
+
+        // ==================== UTILITIES ====================
+        function formatDate(date) {
+            if (!(date instanceof Date) || isNaN(date)) return '—';
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const yy = String(date.getFullYear()).slice(-2);
+            const hh = String(date.getHours()).padStart(2, '0');
+            const min = String(date.getMinutes()).padStart(2, '0');
+            const ss = String(date.getSeconds()).padStart(2, '0');
+            const ms = String(date.getMilliseconds()).padStart(3, '0');
+            return `${dd}.${mm}.${yy} ${hh}:${min}:${ss}.${ms}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' Б';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' КБ';
+            return (bytes / 1048576).toFixed(1) + ' МБ';
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+            toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                toast.style.transition = '0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
