@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Копирование данных на Flash-накопитель — Руководство</title>
+    <style>
+        :root {
+            --primary: #1a5276;
+            --primary-light: #2980b9;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #c0392b;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+            --text-light: #5d6d7e;
+            --border: #dce1e6;
+            --step-bg: #eaf2f8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            font-size: 15px;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 40px 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(26, 82, 118, 0.3);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        /* Print button */
+        .print-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 50px;
+            font-size: 15px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(26, 82, 118, 0.4);
+            transition: all 0.3s;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .print-btn:hover {
+            background: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(26, 82, 118, 0.5);
+        }
+
+        /* Sections */
+        .section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+            page-break-inside: avoid;
+        }
+
+        .section-title {
+            font-size: 22px;
+            color: var(--primary);
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid var(--primary-light);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title .icon {
+            font-size: 26px;
+        }
+
+        .subsection-title {
+            font-size: 17px;
+            color: var(--primary);
+            margin: 20px 0 10px;
+            font-weight: 600;
+        }
+
+        /* Steps */
+        .steps {
+            counter-reset: step-counter;
+            list-style: none;
+            padding: 0;
+        }
+
+        .steps li {
+            counter-increment: step-counter;
+            position: relative;
+            padding: 16px 16px 16px 60px;
+            margin-bottom: 12px;
+            background: var(--step-bg);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-light);
+            page-break-inside: avoid;
+        }
+
+        .steps li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 32px;
+            height: 32px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .steps li strong {
+            color: var(--primary);
+        }
+
+        /* Info boxes */
+        .info-box {
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin: 16px 0;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            page-break-inside: avoid;
+        }
+
+        .info-box .icon {
+            font-size: 22px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .info-box.tip {
+            background: #e8f8f5;
+            border: 1px solid #a3e4d7;
+            color: #1e8449;
+        }
+
+        .info-box.warning {
+            background: #fef9e7;
+            border: 1px solid #f9e79f;
+            color: #7d6608;
+        }
+
+        .info-box.danger {
+            background: #fdedec;
+            border: 1px solid #f5b7b1;
+            color: #922b21;
+        }
+
+        .info-box.note {
+            background: #eaf2f8;
+            border: 1px solid #aed6f1;
+            color: #1b4f72;
+        }
+
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 14px;
+        }
+
+        .data-table th {
+            background: var(--primary);
+            color: white;
+            padding: 12px 14px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .data-table tr:hover {
+            background: var(--step-bg);
+        }
+
+        /* Format cards */
+        .format-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin: 16px 0;
+        }
+
+        .format-card {
+            background: var(--step-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            page-break-inside: avoid;
+        }
+
+        .format-card h4 {
+            color: var(--primary);
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+
+        .format-card .example {
+            font-family: 'Courier New', monospace;
+            background: white;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 13px;
+            margin-top: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .format-card p {
+            font-size: 13px;
+            color: var(--text-light);
+        }
+
+        /* File type badges */
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: monospace;
+        }
+
+        .badge.rad { background: #d4efdf; color: #1e8449; }
+        .badge.rjd { background: #d6eaf8; color: #1b4f72; }
+        .badge.csv { background: #fdebd0; color: #af601a; }
+
+        /* Flow diagram */
+        .flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            padding: 20px;
+            background: var(--step-bg);
+            border-radius: 8px;
+        }
+
+        .flow-item {
+            background: white;
+            border: 2px solid var(--primary-light);
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--primary);
+            text-align: center;
+            min-width: 120px;
+        }
+
+        .flow-arrow {
+            font-size: 20px;
+            color: var(--primary-light);
+        }
+
+        /* Comparison */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 16px 0;
+        }
+
+        .comparison-card {
+            border-radius: 8px;
+            padding: 20px;
+            border: 2px solid;
+        }
+
+        .comparison-card.copy {
+            border-color: var(--success);
+            background: #e8f8f5;
+        }
+
+        .comparison-card.export {
+            border-color: var(--accent);
+            background: #fef5e7;
+        }
+
+        .comparison-card h4 {
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .comparison-card ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .comparison-card ul li {
+            padding: 4px 0;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* TOC */
+        .toc {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px 30px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+        }
+
+        .toc h3 {
+            color: var(--primary);
+            margin-bottom: 12px;
+            font-size: 18px;
+        }
+
+        .toc ol {
+            padding-left: 20px;
+        }
+
+        .toc li {
+            padding: 5px 0;
+        }
+
+        .toc a {
+            color: var(--primary-light);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .toc a:hover {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        /* Dialog mockup */
+        .dialog-mockup {
+            background: #f0f0f0;
+            border: 2px solid #999;
+            border-radius: 8px;
+            padding: 0;
+            margin: 16px 0;
+            max-width: 500px;
+            font-size: 13px;
+            overflow: hidden;
+        }
+
+        .dialog-titlebar {
+            background: linear-gradient(to right, #4a90d9, #357abd);
+            color: white;
+            padding: 8px 12px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .dialog-body {
+            padding: 16px;
+            background: white;
+        }
+
+        .dialog-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .dialog-checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #666;
+            border-radius: 3px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .dialog-checkbox.checked {
+            background: var(--primary-light);
+            position: relative;
+        }
+
+        .dialog-checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 11px;
+            position: absolute;
+            top: -2px;
+            left: 2px;
+        }
+
+        .dialog-btn {
+            display: inline-block;
+            padding: 5px 16px;
+            background: #e8e8e8;
+            border: 1px solid #aaa;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .dialog-btn.primary {
+            background: var(--primary-light);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Progress bar mockup */
+        .progress-mockup {
+            background: #e0e0e0;
+            border-radius: 10px;
+            height: 20px;
+            margin: 10px 0;
+            overflow: hidden;
+            border: 1px solid #ccc;
+        }
+
+        .progress-fill {
+            background: linear-gradient(to right, var(--success), #2ecc71);
+            height: 100%;
+            border-radius: 10px;
+            width: 65%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                background: white;
+                font-size: 12px;
+                line-height: 1.5;
+            }
+
+            .container {
+                max-width: 100%;
+                padding: 0;
+            }
+
+            .header {
+                background: var(--primary) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 24px;
+                margin-bottom: 16px;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .section {
+                box-shadow: none;
+                border: 1px solid #ddd;
+                padding: 16px 20px;
+                margin-bottom: 12px;
+                page-break-inside: avoid;
+                border-radius: 4px;
+            }
+
+            .section-title {
+                font-size: 17px;
+                margin-bottom: 10px;
+                padding-bottom: 6px;
+            }
+
+            .steps li {
+                padding: 10px 10px 10px 50px;
+                margin-bottom: 8px;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .info-box {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 10px 14px;
+                margin: 10px 0;
+            }
+
+            .format-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .format-card {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 10px;
+            }
+
+            .comparison {
+                gap: 12px;
+            }
+
+            .comparison-card {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 12px;
+            }
+
+            .print-btn {
+                display: none !important;
+            }
+
+            .toc {
+                page-break-after: always;
+            }
+
+            .flow {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .flow-item {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .data-table th {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .dialog-mockup {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .dialog-titlebar {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            a {
+                color: var(--text) !important;
+                text-decoration: none !important;
+            }
+
+            @page {
+                margin: 1.5cm;
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .format-grid,
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .section {
+                padding: 20px;
+            }
+
+            .flow {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>📋 Копирование данных на Flash-накопитель</h1>
+            <p>Пошаговое руководство по экспорту данных архива измерений и журнала событий</p>
+        </div>
+
+        <!-- Table of Contents -->
+        <div class="toc">
+            <h3>📑 Содержание</h3>
+            <ol>
+                <li><a href="#overview">Обзор процесса</a></li>
+                <li><a href="#types">Типы и форматы данных</a></li>
+                <li><a href="#steps">Порядок действий (пошагово)</a></li>
+                <li><a href="#selection">Выбор данных и временного интервала</a></li>
+                <li><a href="#csv-format">Настройка формата CSV</a></li>
+                <li><a href="#naming">Настройка имён файлов</a></li>
+                <li><a href="#process">Процедура копирования</a></li>
+                <li><a href="#recommendations">Рекомендации</a></li>
+            </ol>
+        </div>
+
+        <!-- Section 1: Overview -->
+        <div class="section" id="overview">
+            <h2 class="section-title"><span class="icon">📌</span> Обзор процесса</h2>
+            <p>Прибор позволяет копировать данные архива измерений и журнала событий на съёмный USB-накопитель. Все файлы сохраняются в отдельную папку, созданную для каждого прибора — это предотвращает конфликты имён при работе с несколькими приборами.</p>
+
+            <div class="flow">
+                <div class="flow-item">🔌 Вставить USB</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-item">📂 Открыть диалог</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-item">⚙️ Настроить параметры</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-item">✅ Запустить копирование</div>
+            </div>
+
+            <div class="info-box tip">
+                <span class="icon">💡</span>
+                <div><strong>Совет:</strong> Рекомендуется использовать USB-Flash накопитель из комплекта поставки — он обеспечивает максимальную скорость и надёжность соединения. Допускается любой накопитель USB 2.0 / USB 3.x с разъёмом типа A.</div>
+            </div>
+        </div>
+
+        <!-- Section 2: Data Types -->
+        <div class="section" id="types">
+            <h2 class="section-title"><span class="icon">📁</span> Типы и форматы данных</h2>
+            <p>Данные можно скопировать двумя способами:</p>
+
+            <div class="comparison">
+                <div class="comparison-card copy">
+                    <h4>📦 Собственно копирование</h4>
+                    <ul>
+                        <li>✅ Быстрое копирование</li>
+                        <li>✅ Меньший объём файла</li>
+                        <li>✅ Зашифрованный формат</li>
+                        <li>⚠️ Только просмотр через Regigraf_PC_program.exe</li>
+                    </ul>
+                    <p style="margin-top:10px">Форматы: <span class="badge rad">*.rad</span> <span class="badge rjd">*.rjd</span></p>
+                </div>
+                <div class="comparison-card export">
+                    <h4>📊 Экспорт в CSV</h4>
+                    <ul>
+                        <li>✅ Открывается в Excel / Notepad</li>
+                        <li>✅ Не требует спец. ПО</li>
+                        <li>⚠️ Медленнее</li>
+                        <li>⚠️ Больший объём файла</li>
+                    </ul>
+                    <p style="margin-top:10px">Формат: <span class="badge csv">*.csv</span></p>
+                </div>
+            </div>
+
+            <div class="info-box warning">
+                <span class="icon">⚠️</span>
+                <div><strong>Важно:</strong> Программа Regigraf_PC_program.exe читает файлы <span class="badge rad">*.rad</span> и <span class="badge rjd">*.rjd</span>, но <u>не работает</u> с файлами <span class="badge csv">*.csv</span>. Для больших объёмов данных рекомендуется сначала скопировать в формате *.rad, а затем конвертировать на ПК.</div>
+            </div>
+
+            <table class="data-table">
+                <tr>
+                    <th>Тип данных</th>
+                    <th>Формат копирования</th>
+                    <th>Формат экспорта</th>
+                    <th>Чем открыть</th>
+                </tr>
+                <tr>
+                    <td>Архив измерений</td>
+                    <td><span class="badge rad">*.rad</span></td>
+                    <td><span class="badge csv">*.csv</span></td>
+                    <td>Regigraf_PC_program / Excel</td>
+                </tr>
+                <tr>
+                    <td>Журнал событий</td>
+                    <td><span class="badge rjd">*.rjd</span></td>
+                    <td><span class="badge csv">*.csv</span></td>
+                    <td>Regigraf_PC_program / Excel</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Section 3: Step by Step -->
+        <div class="section" id="steps">
+            <h2 class="section-title"><span class="icon">👣</span> Порядок действий (пошагово)</h2>
+
+            <ol class="steps">
+                <li>
+                    <strong>Вставьте USB-накопитель</strong> в разъём на передней панели прибора. Дождитесь распознавания (1–5 сек.) — иконка подсветится голубым.
+                </li>
+                <li>
+                    <strong>Откройте диалог «Экспорт данных»</strong> — нажмите кнопку на панели задач. Можно открыть диалог до распознавания накопителя, но информация о соединении будет недоступна.
+                </li>
+                <li>
+                    <strong>Выберите тип данных</strong> — установите флаги «Архив» и/или «Журнал». Если нужно скопировать оба типа за один интервал — установите только «Архив», а журнал вызовите из диалога копирования архива.
+                </li>
+                <li>
+                    <strong>Выберите формат данных</strong> — по умолчанию *.rad / *.rjd. Для экспорта в CSV поставьте соответствующий флаг и при необходимости настройте формат.
+                </li>
+                <li>
+                    <strong>Выберите состав данных и интервал времени</strong> — вызовите диалог «Копирование архива» или «Копирование журнала».
+                </li>
+                <li>
+                    <strong>Проверьте описание данных</strong>, которые будут скопированы, в поле диалога «Экспорт данных».
+                </li>
+                <li>
+                    <strong>Настройте имена файлов</strong> (при необходимости) через диалог «Настройка имён».
+                </li>
+                <li>
+                    <strong>Запустите копирование</strong> — нажмите кнопку «Принять».
+                </li>
+            </ol>
+
+            <!-- Dialog mockup -->
+            <div class="dialog-mockup">
+                <div class="dialog-titlebar">Экспорт данных</div>
+                <div class="dialog-body">
+                    <div class="dialog-row">
+                        <span class="dialog-checkbox checked"></span>
+                        <span>Архив</span>
+                    </div>
+                    <div class="dialog-row">
+                        <span class="dialog-checkbox"></span>
+                        <span>Журнал</span>
+                    </div>
+                    <div class="dialog-row" style="margin-top: 12px;">
+                        <span>Период: 01.01.25 00:00:00 — 15.01.25 23:59:59</span>
+                    </div>
+                    <div style="margin-top: 12px;">
+                        <span class="dialog-btn">Каналы...</span>
+                        <span class="dialog-btn">Формат...</span>
+                        <span class="dialog-btn">Имена...</span>
+                        <span class="dialog-btn primary">Принять</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Selection -->
+        <div class="section" id="selection">
+            <h2 class="section-title"><span class="icon">🔍</span> Выбор данных и временного интервала</h2>
+
+            <h3 class="subsection-title">Варианты выбора периода:</h3>
+
+            <table class="data-table">
+                <tr>
+                    <th>Опция</th>
+                    <th>Описание</th>
+                </tr>
+                <tr>
+                    <td><strong>Все</strong></td>
+                    <td>Копируются все имеющиеся данные</td>
+                </tr>
+                <tr>
+                    <td><strong>С последнего копирования</strong></td>
+                    <td>Данные, записанные после предыдущего копирования на съёмный носитель</td>
+                </tr>
+                <tr>
+                    <td><strong>С начала</strong></td>
+                    <td>Данные с начала текущего интервала (час / день / неделя / месяц)</td>
+                </tr>
+                <tr>
+                    <td><strong>Последний</strong></td>
+                    <td>Данные за последний интервал (час / день / неделя / месяц) с множителем (напр. «последние 3 дня»)</td>
+                </tr>
+                <tr>
+                    <td><strong>Выбранный период</strong></td>
+                    <td>Указание точной даты и времени начала и окончания</td>
+                </tr>
+            </table>
+
+            <div class="info-box note">
+                <span class="icon">ℹ️</span>
+                <div><strong>Примечание:</strong> Для оперативного архива доступны все варианты. Для основного архива — только «Все» (копирование файла целиком) и «Выбранный период» (экспорт). Копирование интервала, принадлежащего нескольким файлам основного архива, невозможно.</div>
+            </div>
+
+            <h3 class="subsection-title">Выбор каналов:</h3>
+            <p>По умолчанию копируются <strong>все каналы</strong>. Кнопка «Каналы» позволяет выбрать конкретные каналы для копирования.</p>
+
+            <div class="info-box tip">
+                <span class="icon">💡</span>
+                <div><strong>Совет:</strong> Если интервал копирования составляет более половины файла архива — рекомендуется копировать файл целиком: это быстрее, чем выборочное копирование записей.</div>
+            </div>
+        </div>
+
+        <!-- Section 5: CSV Format -->
+        <div class="section" id="csv-format">
+            <h2 class="section-title"><span class="icon">📊</span> Настройка формата CSV</h2>
+            <p>При экспорте в CSV можно настроить следующие параметры:</p>
+
+            <h3 class="subsection-title">Разделитель целой и дробной части:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Разделитель</th>
+                    <th>Для какой системы</th>
+                </tr>
+                <tr>
+                    <td><strong>Точка</strong> (.)</td>
+                    <td>Английский язык / Unix</td>
+                </tr>
+                <tr>
+                    <td><strong>Запятая</strong> (,)</td>
+                    <td>Русский язык / Windows (по умолчанию)</td>
+                </tr>
+            </table>
+
+            <h3 class="subsection-title">Формат времени:</h3>
+            <div class="format-grid">
+                <div class="format-card">
+                    <h4>3 столбца (дата + время + мс)</h4>
+                    <p>Дата, время до секунд и миллисекунды — в отдельных столбцах</p>
+                    <div class="example">11.02.19 &nbsp; 12:25:14 &nbsp; 200</div>
+                </div>
+                <div class="format-card">
+                    <h4>2 столбца (дата + время)</h4>
+                    <p>Дата и время до секунд в отдельных столбцах, мс отбрасываются</p>
+                    <div class="example">11.02.19 &nbsp; 12:25:14</div>
+                </div>
+                <div class="format-card">
+                    <h4>1 столбец (дата + время)</h4>
+                    <p>Дата и время до секунд в общем столбце, мс отбрасываются</p>
+                    <div class="example">11.02.19 12:25:14</div>
+                </div>
+                <div class="format-card">
+                    <h4>1 столбец + мс</h4>
+                    <p>Дата и время в общем столбце, мс — в отдельном</p>
+                    <div class="example">11.02.19 12:25:14 &nbsp; 200</div>
+                </div>
+                <div class="format-card">
+                    <h4>Всё в одном столбце</h4>
+                    <p>Дата, время и миллисекунды — в одном столбце</p>
+                    <div class="example">11.02.19 12:25:14.200</div>
+                </div>
+            </div>
+
+            <h3 class="subsection-title">Тип экспорта:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Тип</th>
+                    <th>Описание</th>
+                </tr>
+                <tr>
+                    <td><strong>По каналам</strong></td>
+                    <td>Для каждого канала — отдельный файл *.csv</td>
+                </tr>
+                <tr>
+                    <td><strong>Группировка по периоду</strong></td>
+                    <td>Каналы с одинаковым периодом записи — в общий файл, каждый канал в отдельном столбце</td>
+                </tr>
+            </table>
+
+            <h3 class="subsection-title">Кодировка:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Кодировка</th>
+                    <th>Рекомендация</th>
+                </tr>
+                <tr>
+                    <td><strong>cp1251</strong></td>
+                    <td>Для Windows</td>
+                </tr>
+                <tr>
+                    <td><strong>utf8</strong></td>
+                    <td>Для Unix / Linux / macOS</td>
+                </tr>
+            </table>
+
+            <div class="info-box warning">
+                <span class="icon">⚠️</span>
+                <div><strong>Внимание:</strong> Параметры формата НЕ сохраняются в ПЗУ прибора — их необходимо настраивать при каждой операции экспорта!</div>
+            </div>
+        </div>
+
+        <!-- Section 6: Naming -->
+        <div class="section" id="naming">
+            <h2 class="section-title"><span class="icon">🏷️</span> Настройка имён файлов и папок</h2>
+            <p>Имена файлов генерируются автоматически. Можно настроить, из каких компонентов они формируются:</p>
+
+            <h3 class="subsection-title">Объекты для настройки имён:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Объект</th>
+                    <th>Описание</th>
+                </tr>
+                <tr>
+                    <td>Директория для экспорта</td>
+                    <td>Папка в корневом каталоге USB-носителя</td>
+                </tr>
+                <tr>
+                    <td>Файл журнала <span class="badge rjd">*.rjd</span></td>
+                    <td>Журнал событий</td>
+                </tr>
+                <tr>
+                    <td>Файл архива <span class="badge rad">*.rad</span></td>
+                    <td>Архив измерений</td>
+                </tr>
+                <tr>
+                    <td>Экспорт по группам <span class="badge csv">*.csv</span></td>
+                    <td>Групповой экспорт архива</td>
+                </tr>
+                <tr>
+                    <td>Экспорт по каналам <span class="badge csv">*.csv</span></td>
+                    <td>Поканальный экспорт архива</td>
+                </tr>
+                <tr>
+                    <td>Экспорт журнала <span class="badge csv">*.csv</span></td>
+                    <td>Журнал в формате CSV</td>
+                </tr>
+            </table>
+
+            <h3 class="subsection-title">Элементы названия:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Элемент</th>
+                    <th>Описание</th>
+                    <th>Пример</th>
+                </tr>
+                <tr>
+                    <td><strong>Имя</strong></td>
+                    <td>Вводится пользователем (до 12 символов). Например, название агрегата или события</td>
+                    <td>«Печь №2», «Перегрев экр»</td>
+                </tr>
+                <tr>
+                    <td><strong>Серийный номер</strong></td>
+                    <td>Серийный номер прибора добавляется после имени</td>
+                    <td>Печь№2_SN12345</td>
+                </tr>
+                <tr>
+                    <td><strong>Интервал</strong></td>
+                    <td>Время начала и окончания в формате _ДД_ММ_ГГ_чч_мм_сс</td>
+                    <td>_01_01_25_00_00_00_15_01_25_23_59_59</td>
+                </tr>
+            </table>
+
+            <div class="info-box note">
+                <span class="icon">ℹ️</span>
+                <div><strong>Примечание:</strong> Настройки имён сохраняются отдельно от файла конфигурации и не копируются между приборами. «Пустое» имя (только расширение) не допускается.</div>
+            </div>
+        </div>
+
+        <!-- Section 7: Copy Process -->
+        <div class="section" id="process">
+            <h2 class="section-title"><span class="icon">⏳</span> Процедура копирования</h2>
+
+            <p>После нажатия кнопки <strong>«Принять»</strong> начинается процесс копирования. В нижней части диалога отображается:</p>
+
+            <div style="background: #f8f9fa; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 16px 0;">
+                <p><strong>Что копируется:</strong> Архив</p>
+                <div class="progress-mockup">
+                    <div class="progress-fill">65%</div>
+                </div>
+                <p><strong>Статус:</strong> Копирование данных архива...</p>
+            </div>
+
+            <h3 class="subsection-title">Управление процессом:</h3>
+            <table class="data-table">
+                <tr>
+                    <th>Кнопка</th>
+                    <th>Действие</th>
+                </tr>
+                <tr>
+                    <td><strong>Отмена</strong></td>
+                    <td>Прервать копирование</td>
+                </tr>
+                <tr>
+                    <td><strong>Свернуть</strong></td>
+                    <td>Свернуть окно, копирование продолжится в фоне</td>
+                </tr>
+            </table>
+
+            <div class="info-box danger">
+                <span class="icon">🚫</span>
+                <div>
+                    <strong>ВНИМАНИЕ! При фоновом копировании ЗАПРЕЩЕНО:</strong>
+                    <ul style="margin-top: 6px; padding-left: 16px;">
+                        <li>Просматривать архив</li>
+                        <li>Вычислять статистику по архиву</li>
+                        <li>Просматривать журнал</li>
+                    </ul>
+                    <p style="margin-top: 6px;">Корректное функционирование и успешное завершение копирования не гарантируется!</p>
+                </div>
+            </div>
+
+            <div class="info-box warning">
+                <span class="icon">⏱️</span>
+                <div><strong>Важно:</strong> Фоновое копирование выполняется значительно медленнее стандартного — часть ресурсов уходит на обновление показаний прибора.</div>
+            </div>
+
+            <div class="info-box tip">
+                <span class="icon">💡</span>
+                <div>Для просмотра статуса фонового копирования откройте область уведомлений — там отображается прогресс-бар и кнопка возврата к диалогу копирования. Во время копирования сбор, обработка и архивирование данных работают в полном объёме.</div>
+            </div>
+        </div>
+
+        <!-- Section 8: Recommendations -->
+        <div class="section" id="recommendations">
+            <h2 class="section-title"><span class="icon">✅</span> Рекомендации</h2>
+
+            <ol class="steps">
+                <li>
+                    <strong>Используйте штатный USB-накопитель</strong> из комплекта поставки для максимальной скорости и надёжности.
+                </li>
+                <li>
+                    <strong>Для больших объёмов данных</strong> — копируйте в формате *.rad, затем конвертируйте в CSV на ПК через Regigraf_PC_program.exe (быстрее, чем экспорт напрямую с прибора).
+                </li>
+                <li>
+                    <strong>Выбирайте разделитель</strong> в соответствии с настройками ОС компьютера, на который будет перенесён файл (запятая для Windows/русский, точка для Unix/английский).
+                </li>
+                <li>
+                    <strong>Для периода записи ≥ 1 секунды</strong> — используйте форматы времени без миллисекунд для уменьшения объёма файла.
+                </li>
+                <li>
+                    <strong>При копировании архива и журнала</strong> за один интервал — установите флаг только «Архив», а копирование журнала вызовите из диалога архива (опция «Копирование журнала»).
+                </li>
+                <li>
+                    <strong>Если копируется более половины файла</strong> основного архива — копируйте файл целиком, это быстрее выборочного экспорта.
+                </li>
+                <li>
+                    <strong>Задавайте осмысленные имена</strong> файлов (название агрегата, события) — это облегчит поиск при работе с несколькими приборами.
+                </li>
+                <li>
+                    <strong>Не обращайтесь к архиву/журналу</strong> во время фонового копирования — это замедляет процесс и может привести к ошибкам.
+                </li>
+            </ol>
+
+            <div class="info-box note">
+                <span class="icon">📝</span>
+                <div><strong>Напоминание:</strong> Программа Regigraf_PC_program.exe позволяет просматривать данные архива в табличном виде и виде графиков, выводить графики на печать. Она свободно загружается с сайта завода-изготовителя.</div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="text-align: center; padding: 20px; color: var(--text-light); font-size: 13px;">
+            <p>Руководство по копированию данных на Flash-накопитель | Раздел 4.6 документации прибора</p>
+        </div>
+    </div>
+
+    <!-- Print Button -->
+    <button class="print-btn" onclick="window.print()">
+        🖨️ Распечатать
+    </button>
+</body>
+</html>
